@@ -1,7 +1,8 @@
 import Sidebar from "@/components/sidebar";
+import { getPosts } from "@/lib/storage";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import React, { useCallback, useRef, useState } from "react";
 import {
  Animated,
  Dimensions,
@@ -91,6 +92,32 @@ export default function HomeScreen() {
  const [modalVisible, setModalVisible] = useState(false);
  const sidebarAnimation = useRef(new Animated.Value(-300)).current;
 
+ const [posts, setPosts] = useState<any[]>([]);
+ const [loading, setLoading] = useState(true);
+
+ const filteredPosts = posts.filter((post) => {
+  if (!searchQuery.trim()) return true;
+  const query = searchQuery.toLowerCase();
+  return (
+   post.title?.toLowerCase().includes(query) ||
+   post.description?.toLowerCase().includes(query) ||
+   post.username?.toLowerCase().includes(query)
+  );
+ });
+
+ useFocusEffect(
+  useCallback(() => {
+   loadPosts();
+  }, []),
+ );
+
+ async function loadPosts() {
+  setLoading(true);
+  const savedPosts = await getPosts();
+  setPosts(savedPosts);
+  setLoading(false);
+ }
+
  const toggleSidebar = () => {
   if (sidebarVisible) {
    Animated.timing(sidebarAnimation, {
@@ -161,68 +188,93 @@ export default function HomeScreen() {
     </View>
    </View>
 
-   {}
-   <ScrollView
-    style={styles.scrollView}
-    contentContainerStyle={styles.gridContainer}
-    showsVerticalScrollIndicator={false}
-   >
-    <View style={styles.row}>
-     {}
-     <View style={styles.column}>
-      {MOCK_IMAGES.filter((_, i) => i % 2 === 0).map((image) => (
-       <TouchableOpacity
-        key={image.id}
-        style={styles.imageCard}
-        onPress={() => openImageDetail(image)}
-        activeOpacity={0.9}
-       >
-        <Image
-         source={{uri: image.url}}
-         style={styles.image}
-         resizeMode="cover"
-        />
-        <View style={styles.imageOverlay}>
-         <Text style={styles.imageTitle} numberOfLines={1}>
-          {image.title}
-         </Text>
-         <View style={styles.imageMeta}>
-          <Ionicons name="heart-outline" size={14} color="#FFF" />
-          <Text style={styles.imageLikes}>{image.likes}</Text>
-         </View>
-        </View>
-       </TouchableOpacity>
-      ))}
-     </View>
-
-     {}
-     <View style={styles.column}>
-      {MOCK_IMAGES.filter((_, i) => i % 2 !== 0).map((image) => (
-       <TouchableOpacity
-        key={image.id}
-        style={styles.imageCard}
-        onPress={() => openImageDetail(image)}
-        activeOpacity={0.9}
-       >
-        <Image
-         source={{uri: image.url}}
-         style={styles.image}
-         resizeMode="cover"
-        />
-        <View style={styles.imageOverlay}>
-         <Text style={styles.imageTitle} numberOfLines={1}>
-          {image.title}
-         </Text>
-         <View style={styles.imageMeta}>
-          <Ionicons name="heart-outline" size={14} color="#FFF" />
-          <Text style={styles.imageLikes}>{image.likes}</Text>
-         </View>
-        </View>
-       </TouchableOpacity>
-      ))}
-     </View>
+   {loading ? (
+    <View style={styles.loadingContainer}>
+     <Text style={styles.loadingText}>Loading posts...</Text>
     </View>
-   </ScrollView>
+   ) : filteredPosts.length === 0 ? (
+    <View style={styles.emptyContainer}>
+     <Ionicons name="images-outline" size={64} color="#CCC" />
+     <Text style={styles.emptyTitle}>No posts yet</Text>
+     <Text style={styles.emptySubtitle}>Be the first to upload an image!</Text>
+     <TouchableOpacity
+      style={styles.createButton}
+      onPress={() => router.push("/(tabs)/create")}
+     >
+      <Text style={styles.createButtonText}>Create Post</Text>
+     </TouchableOpacity>
+    </View>
+   ) : (
+    <ScrollView
+     style={styles.scrollView}
+     contentContainerStyle={styles.gridContainer}
+     showsVerticalScrollIndicator={false}
+    >
+     <View style={styles.row}>
+      <View style={styles.column}>
+       {filteredPosts
+        .filter((_, i) => i % 2 === 0)
+        .map((image, colIndex) => {
+         const isPortrait = colIndex % 2 === 0;
+         return (
+          <TouchableOpacity
+           key={image.id}
+           style={styles.imageCard}
+           onPress={() => openImageDetail(image)}
+           activeOpacity={0.9}
+          >
+           <Image
+            source={{uri: image.imageUri || image.url}}
+            style={isPortrait ? styles.imagePortrait : styles.imageSquare}
+            resizeMode="cover"
+           />
+           <View style={styles.imageOverlay}>
+            <Text style={styles.imageTitle} numberOfLines={1}>
+             {image.title}
+            </Text>
+            <View style={styles.imageMeta}>
+             <Ionicons name="heart-outline" size={14} color="#FFF" />
+             <Text style={styles.imageLikes}>{image.likes}</Text>
+            </View>
+           </View>
+          </TouchableOpacity>
+         );
+        })}
+      </View>
+
+      <View style={styles.column}>
+       {filteredPosts
+        .filter((_, i) => i % 2 !== 0)
+        .map((image, colIndex) => {
+         const isPortrait = colIndex % 2 === 1;
+         return (
+          <TouchableOpacity
+           key={image.id}
+           style={styles.imageCard}
+           onPress={() => openImageDetail(image)}
+           activeOpacity={0.9}
+          >
+           <Image
+            source={{uri: image.imageUri || image.url}}
+            style={isPortrait ? styles.imagePortrait : styles.imageSquare}
+            resizeMode="cover"
+           />
+           <View style={styles.imageOverlay}>
+            <Text style={styles.imageTitle} numberOfLines={1}>
+             {image.title}
+            </Text>
+            <View style={styles.imageMeta}>
+             <Ionicons name="heart-outline" size={14} color="#FFF" />
+             <Text style={styles.imageLikes}>{image.likes}</Text>
+            </View>
+           </View>
+          </TouchableOpacity>
+         );
+        })}
+      </View>
+     </View>
+    </ScrollView>
+   )}
 
    {}
    <Modal
@@ -232,7 +284,11 @@ export default function HomeScreen() {
     onRequestClose={() => setModalVisible(false)}
    >
     {selectedImage && (
-     <ImageModal image={selectedImage} onClose={() => setModalVisible(false)} />
+     <ImageModal
+      image={selectedImage}
+      onClose={() => setModalVisible(false)}
+      onDelete={loadPosts}
+     />
     )}
    </Modal>
 
@@ -364,7 +420,6 @@ const styles = StyleSheet.create({
  },
  image: {
   width: "100%",
-  aspectRatio: 1,
   backgroundColor: "#E0E0E0",
  },
  imageOverlay: {
@@ -415,5 +470,59 @@ const styles = StyleSheet.create({
   shadowRadius: 10,
   elevation: 20,
   marginTop: STATUSBAR_HEIGHT,
+ },
+
+ loadingContainer: {
+  flex: 1,
+  justifyContent: "center",
+  alignItems: "center",
+ },
+ loadingText: {
+  fontSize: 16,
+  color: "#999",
+  marginTop: 10,
+ },
+
+ emptyContainer: {
+  flex: 1,
+  justifyContent: "center",
+  alignItems: "center",
+  paddingHorizontal: 40,
+  paddingBottom: 80,
+ },
+ emptyTitle: {
+  fontSize: 20,
+  fontWeight: "700",
+  color: "#333",
+  marginTop: 16,
+  marginBottom: 8,
+ },
+ emptySubtitle: {
+  fontSize: 14,
+  color: "#888",
+  textAlign: "center",
+  marginBottom: 24,
+ },
+ createButton: {
+  backgroundColor: "#3a5a40",
+  paddingVertical: 14,
+  paddingHorizontal: 28,
+  borderRadius: 14,
+ },
+ createButtonText: {
+  fontSize: 16,
+  fontWeight: "600",
+  color: "#FFF",
+ },
+
+ imagePortrait: {
+  width: "100%",
+  aspectRatio: 9 / 16,
+  backgroundColor: "#E0E0E0",
+ },
+ imageSquare: {
+  width: "100%",
+  aspectRatio: 1,
+  backgroundColor: "#E0E0E0",
  },
 });

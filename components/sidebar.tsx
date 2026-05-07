@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
 import {
- Alert,
  Image,
  SafeAreaView,
  StyleSheet,
@@ -10,24 +9,17 @@ import {
  TouchableOpacity,
  View,
 } from "react-native";
+import { logoutUser } from "../lib/storage";
 
 interface SidebarProps {
  onClose: () => void;
 }
 
 export default function Sidebar({onClose}: SidebarProps) {
- const handleLogout = () => {
-  Alert.alert("Log Out", "Are you sure you want to log out?", [
-   {text: "Cancel", style: "cancel"},
-   {
-    text: "Log Out",
-    style: "destructive",
-    onPress: () => {
-     onClose();
-     router.replace("/auth");
-    },
-   },
-  ]);
+ const handleLogout = async () => {
+  await logoutUser();
+  onClose();
+  router.replace("/auth");
  };
 
  return (

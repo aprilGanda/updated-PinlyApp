@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
+ Alert,
  Dimensions,
  Image,
  SafeAreaView,
@@ -10,13 +11,15 @@ import {
  TouchableOpacity,
  View,
 } from "react-native";
+import { deletePost } from "../lib/storage";
 
 const {width} = Dimensions.get("window");
 
 interface ImageModalProps {
  image: {
   id: string;
-  url: string;
+  url?: string;
+  imageUri?: string;
   title: string;
   description: string;
   username: string;
@@ -25,6 +28,7 @@ interface ImageModalProps {
  onClose: () => void;
  isFavorited?: boolean;
  onToggleFavorite?: () => void;
+ onDelete?: () => void;
 }
 
 export default function ImageModal({
@@ -32,6 +36,7 @@ export default function ImageModal({
  onClose,
  isFavorited = false,
  onToggleFavorite,
+ onDelete,
 }: ImageModalProps) {
  const [saved, setSaved] = useState(false);
  const [liked, setLiked] = useState(isFavorited);
@@ -41,6 +46,25 @@ export default function ImageModal({
    onToggleFavorite();
   }
   setLiked(!liked);
+ };
+
+ const handleDelete = () => {
+  Alert.alert(
+   "Delete Post",
+   "Are you sure you want to delete this post? This cannot be undone.",
+   [
+    {text: "Cancel", style: "cancel"},
+    {
+     text: "Delete",
+     style: "destructive",
+     onPress: async () => {
+      await deletePost(image.id);
+      onClose();
+      if (onDelete) onDelete();
+     },
+    },
+   ],
+  );
  };
 
  return (
@@ -53,7 +77,7 @@ export default function ImageModal({
    >
     {}
     <Image
-     source={{uri: image.url}}
+     source={{uri: image.imageUri || image.url}}
      style={styles.mainImage}
      resizeMode="cover"
     />
@@ -61,6 +85,12 @@ export default function ImageModal({
     <TouchableOpacity style={styles.closeButton} onPress={onClose}>
      <Ionicons name="close" size={28} color="#FFF" />
     </TouchableOpacity>
+
+    {onDelete && (
+     <TouchableOpacity style={styles.deleteButton} onPress={handleDelete}>
+      <Ionicons name="trash-outline" size={22} color="#E74C3C" />
+     </TouchableOpacity>
+    )}
     {}
     <View style={styles.actionsContainer}>
      <View style={styles.leftActions}>
@@ -209,5 +239,17 @@ const styles = StyleSheet.create({
   fontSize: 16,
   fontWeight: "600",
   color: "#FFF",
+ },
+ deleteButton: {
+  position: "absolute",
+  top: 16,
+  right: 16,
+  zIndex: 10,
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  backgroundColor: "rgba(255, 255, 255, 0.9)",
+  justifyContent: "center",
+  alignItems: "center",
  },
 });

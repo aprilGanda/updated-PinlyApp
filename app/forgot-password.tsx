@@ -13,7 +13,7 @@ import {
  TouchableOpacity,
  View,
 } from "react-native";
-import { supabase } from "../lib/supabase";
+import { resetPassword } from "../lib/storage";
 
 export default function ForgotPasswordScreen() {
  const [email, setEmail] = useState("");
@@ -31,20 +31,21 @@ export default function ForgotPasswordScreen() {
 
   setLoading(true);
 
-  const {error} = await supabase.auth.resetPasswordForEmail(email);
+  const tempPassword = Math.random().toString(36).slice(-8);
+
+  const {error} = await resetPassword(email, tempPassword);
 
   setLoading(false);
 
   if (error) {
-   Alert.alert("Error", error.message);
+   Alert.alert("Error", error);
   } else {
    setEmailSent(true);
    Alert.alert(
-    "Check Your Email",
-    "We've sent a password reset link to " + email,
+    "Password Reset",
+    `Your password has been reset to: ${tempPassword}\n\nPlease log in and change your password.`,
     [{text: "OK"}],
    );
-   setShowTokenInput(true);
   }
  }
 

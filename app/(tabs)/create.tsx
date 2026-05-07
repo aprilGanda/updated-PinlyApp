@@ -20,6 +20,7 @@ import {
  View,
 } from "react-native";
 import Sidebar from "../../components/sidebar";
+import { getCurrentUser, savePost } from "../../lib/storage";
 
 const BOARD_OPTIONS = [
  {
@@ -71,6 +72,7 @@ export default function CreateScreen() {
  const [description, setDescription] = useState("");
  const [showBoardPicker, setShowBoardPicker] = useState(false);
  const sidebarAnimation = useRef(new Animated.Value(-300)).current;
+ const [loading, setLoading] = useState(false);
 
  const toggleSidebar = () => {
   if (sidebarVisible) {
@@ -124,7 +126,7 @@ export default function CreateScreen() {
   ]);
  };
 
- const handleUpload = () => {
+ const handleUpload = async () => {
   if (!selectedImage) {
    Alert.alert("Missing Image", "Please select an image to upload.");
    return;
@@ -138,26 +140,40 @@ export default function CreateScreen() {
    return;
   }
 
+  setLoading(true);
+
+  const currentUser = await getCurrentUser();
   const boardData = getSelectedBoardData();
 
-  Alert.alert(
-   "Ready to Upload! 🎉",
-   `Title: ${title}\nBoard: ${boardData?.label}\nDescription: ${description || "None"}`,
-   [
-    {
-     text: "Upload",
-     onPress: () => {
-      Alert.alert("Success!", "Your image has been uploaded.");
+  const {data, error} = await savePost({
+   imageUri: selectedImage.uri,
+   title: title.trim(),
+   description: description.trim(),
+   boardId: selectedBoard,
+   username: currentUser?.username || "anonymous",
+  });
 
+  setLoading(false);
+
+  if (error) {
+   Alert.alert("Error", "Failed to save image. Please try again.");
+  } else {
+   Alert.alert("Success! 🎉", "Your image has been uploaded!", [
+    {
+     text: "View Post",
+     onPress: () => router.push("/(tabs)/home"),
+    },
+    {
+     text: "Upload Another",
+     onPress: () => {
       setSelectedImage(null);
       setSelectedBoard(null);
       setTitle("");
       setDescription("");
      },
     },
-    {text: "Cancel", style: "cancel"},
-   ],
-  );
+   ]);
+  }
  };
 
  const getSelectedBoardData = () => {

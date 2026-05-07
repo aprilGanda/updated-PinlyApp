@@ -1,7 +1,7 @@
 import { useFonts } from "expo-font";
 import { router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useCallback } from "react";
+import React, { useCallback, useEffect } from "react";
 import {
  ActivityIndicator,
  ImageBackground,
@@ -12,6 +12,7 @@ import {
  TouchableOpacity,
  View,
 } from "react-native";
+import { getCurrentUser } from "../lib/storage";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -19,6 +20,18 @@ export default function WelcomeScreen() {
  const [fontsLoaded] = useFonts({
   GochiHand: require("../assets/fonts/GochiHand-Regular.ttf"),
  });
+
+ useEffect(() => {
+  checkIfLoggedIn();
+ }, []);
+
+ async function checkIfLoggedIn() {
+  const user = await getCurrentUser();
+
+  if (user) {
+   router.replace("/(tabs)/home");
+  }
+ }
 
  const onLayoutRootView = useCallback(async () => {
   if (fontsLoaded) {
@@ -58,7 +71,7 @@ export default function WelcomeScreen() {
 
      <TouchableOpacity
       style={styles.button}
-      onPress={() => router.push("/auth" as any)}
+      onPress={() => router.push("/auth")}
       activeOpacity={0.8}
      >
       <Text style={styles.buttonText}>Get Started</Text>

@@ -12,7 +12,7 @@ import {
  TouchableOpacity,
  View,
 } from "react-native";
-import { supabase } from "../lib/supabase";
+import { loginUser, saveUser } from "../lib/storage";
 
 export default function AuthScreen() {
  const [email, setEmail] = useState("");
@@ -28,38 +28,28 @@ export default function AuthScreen() {
    return;
   }
 
-  setLoading(true);
-
-  const {data: authData, error: authError} = await supabase.auth.signUp({
-   email: email,
-   password: password,
-  });
-
-  if (authError) {
-   Alert.alert("Sign Up Failed", authError.message);
-   setLoading(false);
+  if (password.length < 6) {
+   Alert.alert("Error", "Password must be at least 6 characters");
    return;
   }
 
-  if (authData.user) {
-   const {error: profileError} = await supabase.from("profiles").insert([
-    {
-     id: authData.user.id,
-     username: username || email.split("@")[0],
-     email: email,
-    },
-   ]);
+  setLoading(true);
 
-   if (profileError) {
-    Alert.alert("Profile Error", profileError.message);
-   } else {
-    Alert.alert("Success!", "Account created! Check your email to confirm.", [
-     {text: "OK", onPress: () => router.push("/home" as any)},
-    ]);
-   }
-  }
+  const {data, error} = await saveUser({
+   email: email,
+   password: password,
+   username: username || null,
+  });
 
   setLoading(false);
+
+  if (error) {
+   Alert.alert("Sign Up Failed", error);
+  } else {
+   Alert.alert("Success!", "Account created successfully!", [
+    {text: "OK", onPress: () => router.push("/home")},
+   ]);
+  }
  }
 
  async function signInWithEmail() {
@@ -70,18 +60,15 @@ export default function AuthScreen() {
 
   setLoading(true);
 
-  const {data, error} = await supabase.auth.signInWithPassword({
-   email: email,
-   password: password,
-  });
-
-  if (error) {
-   Alert.alert("Login Failed", error.message);
-  } else {
-   router.push("/home" as any);
-  }
+  const {data, error} = await loginUser(email, password);
 
   setLoading(false);
+
+  if (error) {
+   Alert.alert("Login Failed", error);
+  } else {
+   router.push("/home");
+  }
  }
 
  async function handleContinue() {

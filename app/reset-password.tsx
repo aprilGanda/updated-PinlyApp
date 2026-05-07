@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
  ActivityIndicator,
  Alert,
@@ -13,36 +13,13 @@ import {
  TouchableOpacity,
  View,
 } from "react-native";
-import { supabase } from "../lib/supabase";
+import { getCurrentUser, resetPassword } from "../lib/storage";
 
 export default function ResetPasswordScreen() {
  const [newPassword, setNewPassword] = useState("");
  const [confirmPassword, setConfirmPassword] = useState("");
  const [showPassword, setShowPassword] = useState(false);
  const [loading, setLoading] = useState(false);
- const [hasSession, setHasSession] = useState(false);
-
- useEffect(() => {
-  checkSession();
- }, []);
-
- async function checkSession() {
-  const {
-   data: {session},
-  } = await supabase.auth.getSession();
-  if (session) {
-   setHasSession(true);
-  } else {
-   Alert.alert(
-    "No Active Session",
-    "To reset your password:\n\n" +
-     "1. The app admin must trigger a password reset from the Supabase dashboard\n" +
-     "2. Or click the reset link in your email\n\n" +
-     "Once that's done, come back to this screen.",
-    [{text: "Go to Login", onPress: () => router.push("/auth")}],
-   );
-  }
- }
 
  async function handleUpdatePassword() {
   if (!newPassword || !confirmPassword) {
@@ -62,44 +39,31 @@ export default function ResetPasswordScreen() {
 
   setLoading(true);
 
-  const {error} = await supabase.auth.updateUser({
-   password: newPassword,
-  });
+  const currentUser = await getCurrentUser();
+
+  if (!currentUser) {
+   setLoading(false);
+   Alert.alert(
+    "Not Logged In",
+    "You need to be logged in to change your password.",
+    [{text: "Go to Login", onPress: () => router.push("/auth")}],
+   );
+   return;
+  }
+
+  const {error} = await resetPassword(currentUser.email, newPassword);
 
   setLoading(false);
 
   if (error) {
-   Alert.alert("Error", error.message);
+   Alert.alert("Error", error);
   } else {
    Alert.alert(
-    "Password Updated! 🎉",
-    "Your password has been successfully reset. Please log in with your new password.",
-    [{text: "Go to Login", onPress: () => router.push("/auth")}],
+    "Success!",
+    "Your password has been updated. Please log in with your new password.",
+    [{text: "OK", onPress: () => router.push("/auth")}],
    );
   }
- }
-
- if (!hasSession) {
-  return (
-   <SafeAreaView style={styles.container}>
-    <View style={styles.content}>
-     <View style={styles.iconContainer}>
-      <Ionicons name="information-circle-outline" size={60} color="#3a5a40" />
-     </View>
-     <Text style={styles.title}>Reset Password</Text>
-     <Text style={styles.subtitle}>
-      To reset your password, the app administrator needs to trigger a reset
-      from the dashboard.
-     </Text>
-     <TouchableOpacity
-      style={styles.button}
-      onPress={() => router.push("/auth")}
-     >
-      <Text style={styles.buttonText}>Back to Login</Text>
-     </TouchableOpacity>
-    </View>
-   </SafeAreaView>
-  );
  }
 
  return (
@@ -109,16 +73,17 @@ export default function ResetPasswordScreen() {
     style={styles.keyboardView}
    >
     <View style={styles.content}>
-     {}
+     <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
+      <Ionicons name="arrow-back" size={24} color="#3a5a40" />
+     </TouchableOpacity>
+
      <View style={styles.iconContainer}>
       <Ionicons name="shield-checkmark-outline" size={60} color="#3a5a40" />
      </View>
 
-     {}
      <Text style={styles.title}>Reset Password</Text>
      <Text style={styles.subtitle}>Enter your new password below.</Text>
 
-     {}
      <View style={styles.inputContainer}>
       <Ionicons
        name="lock-closed-outline"
@@ -136,7 +101,6 @@ export default function ResetPasswordScreen() {
       />
      </View>
 
-     {}
      <View style={styles.inputContainer}>
       <Ionicons
        name="lock-closed-outline"
@@ -161,7 +125,6 @@ export default function ResetPasswordScreen() {
       </TouchableOpacity>
      </View>
 
-     {}
      <TouchableOpacity
       style={[styles.button, loading && styles.buttonDisabled]}
       onPress={handleUpdatePassword}
@@ -191,7 +154,22 @@ const styles = StyleSheet.create({
  content: {
   flex: 1,
   paddingHorizontal: 30,
-  paddingTop: 60,
+  paddingTop: 20,
+ },
+
+ backButton: {
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  backgroundColor: "#FFFFFF",
+  justifyContent: "center",
+  alignItems: "center",
+  marginBottom: 20,
+  shadowColor: "#000",
+  shadowOffset: {width: 0, height: 1},
+  shadowOpacity: 0.1,
+  shadowRadius: 2,
+  elevation: 2,
  },
 
  iconContainer: {
